@@ -85,6 +85,18 @@ Added 2026-12-03. William's requirement: what JamAI renders voice by voice must 
 
 With R1 in the code: class `Strand`, command `jamai-render --strands`, MCP tool `jamai_render_strands`, output folder `strands/` with `strands.json`. "Stem" then names only what a model separated from a recording, here or at Suno.
 
+### Two words, one per act (proposal, replaces the single word above)
+
+William's decision of 2026-12-03: **two different words, one for each act.** "Stem" is used for neither.
+
+| | from the score (rendered, exact) | from a recording (separated, estimated) | why |
+|---|---|---|---|
+| **P1, recommended** | `strand` (brin) | `cutout` (découpe) | A strand was its own line from the start. A cutout was cut from something finished, and its edges show it. Neither word is used by audio tools. |
+| P2 | `voice` | `extract` (extrait) | Plain words. `voice` is already ABC's word for a line of the score. Weakness: `voice` also means a singer, and `extract` also means a short excerpt of a song. |
+| P3 | `calque` | `découpe` | The two painters' own words: the layer exported, and the piece cut from the photographed canvas. Weakness: French only, so English code would need `layer`, which producers already use for something else. |
+
+With P1 in the code: `Strand` and `Cutout`, `jamai-render --strands` and `jamai_render_strands`, `jamai_separate` returning cutouts, folders `strands/` and `cutouts/`. What Suno calls stems enters the library as cutouts.
+
 ## Vocabulary
 
 Words to use with the agent, in the order the work flows.
@@ -178,7 +190,7 @@ The companion's music pane shows takes, scores and stems (jgwill/miadi-orchestra
 | Q2 | Which sound banks: Virtual Playing Orchestra as in his report, or others for the instruments it lacks? | Jerry |
 | Q3 | What does `jamai-suno tools --json` list today? | Jerry, on his machine |
 | Q7 | Does JamAI use `mcp-suno` (AceDataCloud, a second paid service) at all, or only Suno's own server through `jamai-suno`? | Jerry and William |
-| Q8 | Which word of our own: R1 `strand` (recommended), R2 `calque`, R3 `layer`? Once chosen, it replaces "rendered stem" everywhere in this folder. | Jerry and William |
+| Q8 | Which pair of words: P1 `strand` / `cutout` (recommended), P2 `voice` / `extract`, P3 `calque` / `découpe`? Once chosen, it replaces "rendered stem" everywhere in this folder. | Jerry and William |
 | Q5 | Which naming option: O1 (recommended), O2 or O3? | Jerry and William |
 | Q6 | Is a local transcription of a whole song into several tracks wanted, to stand in for what Jerry reports of Suno Premier? | Jerry and William |
 | Q4 | Does this specification move upstream to gmusic1007/jamai-core, or stay in the fork? | Jerry and William |
