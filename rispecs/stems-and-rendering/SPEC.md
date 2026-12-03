@@ -15,6 +15,64 @@ Every finding below was read in this repository at 0.5.0 (`cdd4ee7`) or in Geric
 | **Separate** | one finished recording (audio) | 2 or 4 audio files, estimated by a model | yes: `listen/jamai-separe.py` and the MCP tool `jamai_separate`, with Demucs |
 | **Generate (render)** | a score with several voices | one audio file per voice, exact | no: `render/jamai-render` plays all voices in one pass into one WAV |
 
+## One word, two acts
+
+Added 2026-12-03 after William and Jerry noticed it while talking: **"stem" names two different things, and so does "generate".** A library and an agent that do not tell them apart will do the wrong act and report success.
+
+| the word | meaning 1 | meaning 2 |
+|---|---|---|
+| **stem** | The audio of one voice, played alone from a score. Exact. Nothing else is in the file. | The audio of one part, estimated by a model from a finished mix. Approximate. Other parts leak in. |
+| **generate** | A model writes a new song from a prompt (Suno). | Produce files from something that exists ("generate the stems"). |
+| **MIDI track** | A track written from the score by `abc2midi`. Exact. | A track a model transcribed from audio. An estimate of the notes. |
+
+The cause is the same each time: the word names the **result** (a file of one part) and hides the **act** that made it. Two acts that end in the same kind of file get one name. The remedy is to name the act and to record it on the file.
+
+### What Suno's subscriptions do, in these terms
+
+As Jerry reported on 2026-12-03 (not verified by this session, which has no Suno account):
+
+| what Jerry said | the act | what jamai-core has for it, on the person's own machine |
+|---|---|---|
+| Pro "subdivides a Suno creation into stems" | **separate**: split finished audio into parts | `jamai_separate` (Demucs), since 0.5.0 |
+| Premier "subdivides a Suno creation into MIDI tracks" | **transcribe**: estimate notes from audio | `jamai_melody` (`listen/jamai-melodie.py`, basic-pitch) for one sung or played line; `jamai_chords_audio` for chords. No transcription of a whole song into several tracks yet. |
+
+William's aim, in his words: "we want to become independent of what that subscription offers us", and "create that and even better than this". Both subscription features are acts on finished audio. jamai-core already does the first locally and part of the second. What a subscription cannot offer is the third act, **render**, because Suno has no score: only a score gives exact stems and exact MIDI.
+
+### Four acts, four verbs
+
+These verbs are reserved. Each means one act.
+
+| verb | from | to | exact? |
+|---|---|---|---|
+| **render** | a score (ABC, MIDI) | audio | yes |
+| **separate** | finished audio | audio of each part | no, estimated |
+| **transcribe** | audio | notes (MIDI, ABC) | no, estimated |
+| **compose with a model** | a prompt | finished audio | not applicable: nobody chose the notes |
+
+"Generate" is not in the list. It is the word that caused the confusion, so the libraries do not use it for any of the four.
+
+### Three ways to name the two kinds of stem
+
+| option | score side | audio side | notes from audio | strength | weakness |
+|---|---|---|---|---|---|
+| **O1 · keep the noun, state the origin** | rendered stem | separated stem | transcribed track | Matches how studios and tools already say "stems". One field, `origin`, carries it in data. | A person may drop the adjective when speaking. |
+| **O2 · two nouns** | part | stem | transcription | The shorter word cannot be confused. "Part" is the musician's word for one line of a score. | Changes the meaning of "stem" against common use: a studio's stems are exported, not separated. "Part" is also used for sections of a song. |
+| **O3 · studio verbs as nouns** | bounce | split | lift | Each is one syllable and already studio speech ("bounce a track", "split a mix", "lift a line by ear"). | Slang. Translates badly into French, and an agent trained on general text reads "bounce" and "lift" in other senses. |
+
+**Recommendation: O1.** Keep "stem" as the noun, and never write or say it without its origin: **rendered stem**, **separated stem**. For notes: **written track** (from the score) and **transcribed track** (from audio). Reasons:
+
+1. It does not ask anyone to unlearn a word. It asks for one more word.
+2. It is checkable. Every file the package writes carries `origin: rendered | separated | transcribed | composed-by-model`, and a tool refuses to mix origins without saying so.
+3. It survives translation: *stem rendu*, *stem séparé*, *piste écrite*, *piste transcrite*.
+
+### Rules for the libraries and the agents
+
+1. A command or MCP tool is named by its verb: `jamai_render`, `jamai_separate`, and for transcription a name with `transcribe`. A tool that returns stems says in its first sentence which act it performs.
+2. No tool, option or document uses "generate" for render, separate or transcribe.
+3. Every stem and every MIDI track written by the package records its `origin` beside it.
+4. When a person says "stems" with no origin, the agent asks one question before acting: "From the score, or from a recording?"
+5. A report never calls an estimated result exact. A separated stem and a transcribed track are named as estimates.
+
 ## Vocabulary
 
 Words to use with the agent, in the order the work flows.
@@ -50,7 +108,7 @@ Words to use with the agent, in the order the work flows.
 
 ## Proposal
 
-**One new command, `jamai-stems`, that renders a score voice by voice.** It is Jerry's recipe of F5, finished and given a name.
+**One new command, `jamai-stems`, that renders a score voice by voice.** It is Jerry's recipe of F5, finished and given a name. By the naming rules above it writes **rendered stems**, and its MCP tool is better named `jamai_render_stems` than `jamai_stems`.
 
 1. `jamai-stems <file.abc>` writes one WAV per voice, plus the mix made from them.
 2. The first version keeps FluidSynth and the current sound bank. It only changes one pass into N passes. Stems exist the day it lands, with today's sound.
@@ -81,4 +139,6 @@ The companion's music pane shows takes, scores and stems (jgwill/miadi-orchestra
 | Q1 | Does `jamai-stems` start with FluidSynth (step 2) or go straight to sfizz and SFZ (step 3)? | Jerry |
 | Q2 | Which sound banks: Virtual Playing Orchestra as in his report, or others for the instruments it lacks? | Jerry |
 | Q3 | What does `jamai-suno tools --json` list today? | Jerry, on his machine |
+| Q5 | Which naming option: O1 (recommended), O2 or O3? | Jerry and William |
+| Q6 | Is a local transcription of a whole song into several tracks wanted, to stand in for what Jerry reports of Suno Premier? | Jerry and William |
 | Q4 | Does this specification move upstream to gmusic1007/jamai-core, or stay in the fork? | Jerry and William |
