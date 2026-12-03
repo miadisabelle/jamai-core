@@ -19,3 +19,11 @@ I guess that this is important because we don't want to be subscribed to such se
 we want to become independent of what that subscription offers us.
 
 Okay, we just identify something about vocabulary when a synonym is actually doing two different things. So there's a differentiation and renaming and clarifications of terms because the libraries that we will write will need to make that distinction so there is no confusion when we talk with agents and when agents try to understand what we're going to do. So I will want the PR and any documentation to talk about that. Contains your recommendation, but you're going to make sure that your recommendations contain also this vocabulary, fundamental questioning of linguistic, whatever it touches, cybernetic and computer and everything that we need when we want to make sense when we formulate things. An example that comes to my mind was when I taught that a domain was the same thing that a universe. So inside of the foundations of the factory, there's a deep research foundation that I did to rename because I put that in my code everywhere. But a universe is not a domain. So I think we have something about vocabulary distinction here that you will ensure to put in the specifications so that our agent will be able to follow up on that and make the distinction in the future. And your recommendation should also speak about options, like give us 3 variations and 3 recommended terms to use to make the distinction between both.
+
+---
+
+## Third input, same day: the name contradicts Suno's stems
+
+So creating jamai-stems will be contradictoire with the actual stems in suno : https://pypi.org/project/mcp-suno/
+include that as part of the work, and if you can actually fetch, install it locally to try to understand the difference. Basically, we want to be able to construct music. We want multiple ways of working. So it's your job. You're an engineer, a specialist. You have to please us. There's a lot of decisions and there's a lot of things that are probably obvious. And Jerry's going to send me probably more content for you to actually do some work here.
+We can’t create JamAI-stems if the result of stems provide is midi and result stems of suno so another file type

@@ -108,25 +108,51 @@ Words to use with the agent, in the order the work flows.
 
 ## Proposal
 
-**One new command, `jamai-stems`, that renders a score voice by voice.** It is Jerry's recipe of F5, finished and given a name. By the naming rules above it writes **rendered stems**, and its MCP tool is better named `jamai_render_stems` than `jamai_stems`.
+Revised 2026-12-03 after William's objection: a command named `jamai-stems` contradicts what "stems" already means in Suno's tools. He is right about the name. In `mcp-suno` every tool with "stems" in its name **separates** finished audio (see `suno-stems-compared.md`). A JamAI command with the same word and the opposite act would repeat the confusion this specification exists to end.
 
-1. `jamai-stems <file.abc>` writes one WAV per voice, plus the mix made from them.
-2. The first version keeps FluidSynth and the current sound bank. It only changes one pass into N passes. Stems exist the day it lands, with today's sound.
+**No command, tool or package of JamAI is named "stems" alone.** The act goes in the name.
+
+| act | command | MCP tool | writes |
+|---|---|---|---|
+| render, all voices together (exists) | `jamai-render <file.abc>` | `jamai_render` | one WAV, one MP3 |
+| render, voice by voice (new) | `jamai-render --stems <file.abc>` | `jamai_render_stems` | one WAV per voice, the mix, `stems.json` |
+| separate (exists) | `jamai-separe` | `jamai_separate` | one WAV per estimated part |
+
+About the file type, since William asked: a rendered stem is **audio**, not MIDI. MIDI is the step before it, and is silent. Suno's stems are audio too (MP3 or WAV behind a link). Both kinds of stem are the same kind of file, which is why the name must carry the difference. MIDI appears as a result only in the third act, transcribe (`suno_get_midi`, `jamai_melody`).
+
+1. `jamai-render --stems <file.abc>` writes one WAV per voice, plus the mix made from them. The renderer is one program with one new option, not a second program.
+2. The first version keeps FluidSynth and the current sound bank. It only changes one pass into N passes. Rendered stems exist the day it lands, with today's sound.
 3. The sound bank becomes a choice per voice: a table from MIDI program to an SFZ patch, played by sfizz. This is the step that changes how it sounds, and it is F5's "table de correspondance".
-4. The MCP server gains `jamai_stems`, beside `jamai_render` and `jamai_separate`. Its description says which act it is, in the vocabulary above.
-5. Every stem carries where it came from: `rendered` (exact, from the score) or `separated` (estimated, from a recording). An agent never mixes the two without saying so.
+4. The MCP server gains `jamai_render_stems`, beside `jamai_render` and `jamai_separate`. Its description says which act it is, in the vocabulary above.
+5. Every stem, from any source, is listed in a `stems.json` beside the files with one shape: `voice`, `file`, `origin` (`rendered`, `separated`, `transcribed`, `composed-by-model`), `source` (the score, or the recording it came from), `tool`. Stems from Suno, from Demucs and from the renderer then sit in one folder without being confused, and an agent never mixes origins without saying so.
 
 Why render before separate: a rendered stem is exact and takes seconds. A separated stem of the same piece is an estimate and takes minutes. Separation stays the tool for what was never a score: a take, a recording, a Suno song.
 
+### Several ways of working
+
+William's aim is to construct music in more than one way. With the acts kept apart, the ways combine:
+
+| way | chain | what it needs |
+|---|---|---|
+| W1 · score first | write ABC, **render** stems, mix | `jamai-render --stems` (new) |
+| W2 · prompt first | **compose with a model** (Suno), **separate**, **transcribe** to a score, then W1 | Suno for the first step only. The rest runs locally. |
+| W3 · recording first | record a take, **separate** or **transcribe**, edit the score, then W1 | `jamai_separate`, `jamai_melody` |
+| W4 · mixed | rendered stems from W1 beside one separated stem from a take or a Suno song | `stems.json` with `origin` on each |
+
+W2 is the path to independence: the subscription is used to compose, and the splitting and the MIDI are done on the person's own machine.
+
 ## About Suno
 
-To learn what Suno's MCP server offers, Jerry runs this on his machine, signed in to his account:
+Two different programs reach Suno. They are not the same thing.
 
-```
-jamai-suno tools --json
-```
+| | `jamai-suno` (in this package) | `mcp-suno` (PyPI) |
+|---|---|---|
+| publisher | this package | AceDataCloud, a third party. Not Suno. |
+| talks to | Suno's own server, `https://api.suno.com/mcp`, with the person's Suno account | `https://api.acedata.cloud`, with an AceDataCloud token, billed in their credits |
+| tools | discovered when it runs (`jamai-suno tools --json`) | 48, fixed in the package |
+| stems | none in the code | five tools, read in `suno-stems-compared.md` |
 
-The answer is the list of tools with their schemas. If one of them returns stems, it belongs in the table of acts above as a third row, **generate with a model**, and its files are marked `generated`. This session has no Suno account and did not call the server.
+`mcp-suno` 2026.11.30.3 was installed in an isolated environment and its tools were listed. No tool was called: that needs an AceDataCloud token and spends credits. What its stems tools return is therefore read from their descriptions, not observed.
 
 ## Relation to the Orpheus episode companion
 
@@ -136,9 +162,10 @@ The companion's music pane shows takes, scores and stems (jgwill/miadi-orchestra
 
 | code | question | who settles it |
 |---|---|---|
-| Q1 | Does `jamai-stems` start with FluidSynth (step 2) or go straight to sfizz and SFZ (step 3)? | Jerry |
+| Q1 | Does `jamai-render --stems` start with FluidSynth (step 2) or go straight to sfizz and SFZ (step 3)? | Jerry |
 | Q2 | Which sound banks: Virtual Playing Orchestra as in his report, or others for the instruments it lacks? | Jerry |
 | Q3 | What does `jamai-suno tools --json` list today? | Jerry, on his machine |
+| Q7 | Does JamAI use `mcp-suno` (AceDataCloud, a second paid service) at all, or only Suno's own server through `jamai-suno`? | Jerry and William |
 | Q5 | Which naming option: O1 (recommended), O2 or O3? | Jerry and William |
 | Q6 | Is a local transcription of a whole song into several tracks wanted, to stand in for what Jerry reports of Suno Premier? | Jerry and William |
 | Q4 | Does this specification move upstream to gmusic1007/jamai-core, or stay in the fork? | Jerry and William |
