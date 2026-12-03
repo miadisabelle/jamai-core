@@ -10,7 +10,8 @@
 # unchanged, revised); the hub accepts a subscription by invite only, delivers one signed
 # POST per fact, refuses private targets, serves the page and byte ranges; a legacy ABC
 # session is listed, converted for MuseScore and published; the live-control plugin is installed and a
-# stand-in MuseScore receives commands; the MCP server lists and runs its tools.
+# stand-in MuseScore receives commands; the listen/ tools hear the tempo, chords, grid and key of a
+# rendered take; the MCP server lists and runs its tools.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -269,6 +270,32 @@ jamai-render --out "$T/gain6" --name g --gain-db 6 "$ROOT/examples/first-light.a
 diff_db="$(awk -v a="$(loudness "$T/gain0/g.wav")" -v b="$(loudness "$T/gain6/g.wav")" 'BEGIN { printf "%.2f", b - a }')"
 check "--gain-db 6 makes the render 6 dB louder (measured: $diff_db dB)" awk -v d="$diff_db" 'BEGIN { exit !(d > 5.5 && d < 6.5) }'
 check "--gain-db refuses a word" bash -c "! jamai-render --gain-db loud '$ROOT/examples/first-light.abc' > /dev/null 2>&1"
+
+echo "── strands and cutouts"
+printf 'X:1\nT:Three Strands\nM:4/4\nL:1/8\nQ:1/4=120\nK:Am\nV:1 name="Flute"\nV:2 name="Guitar"\nV:3 name="Bass"\n[V:1] %%%%MIDI program 73\n"Am"A2c2 e2c2|"G"B2d2 g4|]\n[V:2] %%%%MIDI program 25\nA,CEA cAEC|G,B,DG BGDB,|]\n[V:3] %%%%MIDI program 33\nA,,4 E,,4|G,,8|]\n' > "$T/strands.abc"
+jamai-strands --out "$T/strands" "$T/strands.abc" > "$T/strands.log" 2>&1
+check "jamai-strands exits 0" test "$?" -eq 0
+check "it names the voices of the score and its chords" grep -q "^voices.flute, chord-bass, chords, guitar, bass$" "$T/strands.log"
+check "one strand per voice, all marked rendered" bash -c "jq -e '(.items | length == 5) and all(.items[]; .origin == \"rendered\")' '$T/strands/strands/strands.json' > /dev/null"
+check "every strand has the same length" bash -c "jq -e '[.items[].seconds] | unique | length == 1' '$T/strands/strands/strands.json' > /dev/null"
+jamai-render --out "$T/strands-whole" --name whole "$T/strands.abc" > /dev/null 2>&1
+mixdiff="$(python3 - "$T/strands/three-strands.wav" "$T/strands-whole/whole.wav" <<'PYEOF'
+import array, math, sys, wave
+def read(p):
+    w = wave.open(p); a = array.array("h"); a.frombytes(w.readframes(w.getnframes())); return a
+a, b = read(sys.argv[1]), read(sys.argv[2]); n = min(len(a), len(b))
+rms = lambda x: math.sqrt(sum(v * v for v in x) / max(len(x), 1))
+print("%.1f" % (20 * math.log10(max(rms([a[i] - b[i] for i in range(n)]), 1e-9) / rms(b[:n]))))
+PYEOF
+)"
+check "the strands summed are the whole render (difference: $mixdiff dB)" awk -v d="$mixdiff" 'BEGIN { exit !(d < -40) }'
+jamai-strands only guitar --out "$T/strand-one" "$T/strands.abc" > "$T/strand-one.log" 2>&1
+check "only guitar writes that strand alone, and no mix" bash -c "test -s '$T/strand-one/strands/guitar.wav' && test \"\$(ls '$T/strand-one/strands' | wc -l)\" -eq 2 && test ! -e '$T/strand-one/three-strands.wav'"
+check "only refuses a voice the score lacks, and names the ones it has" bash -c "jamai-strands only trumpet '$T/strands.abc' 2>&1 | grep -q 'It has: flute, chord-bass, chords, guitar, bass'"
+check "jamai-cutouts only guitar chooses the six-part model" bash -c "jamai-cutouts only guitar --plan take.wav | grep -q 'only guitar · htdemucs_6s'"
+check "jamai-cutouts refuses guitar from a four-part model" bash -c "! jamai-cutouts only guitar --model htdemucs --plan take.wav > /dev/null 2>&1"
+check "jamai-cutouts refuses a part no model gives" bash -c "jamai-cutouts only flute take.wav 2>&1 | grep -q 'A recording can give'"
+
 jamai-publish-melody --gain-db 3 --no-announce "$ROOT/examples/first-light.abc" > /dev/null 2>&1
 check "the manifest records the gain" test "$(jq -r '.[] | select(.slug == "first-light") | .gain_db' "$T/site/melody/melodies.json")" = 3
 # jamai-say --help used to speak the word "--help". A speaker is named, and catt and edge-tts are
@@ -311,6 +338,49 @@ else
   skip "--install-musescore: not a Linux x86_64 or aarch64 machine (6 checks)"
 fi
 
+echo "── listen"
+# A rendered take with known chords, tempo and key: tests/listen-grid.abc, stereo like a real one.
+jamai-render "$ROOT/tests/listen-grid.abc" > "$T/listen-render.log" 2>&1
+LW="$T/state/renders/listen-grid/listen-grid.wav"
+LJ="$ROOT/tests/listen_check.py"
+check "the listen fixture renders, in stereo" test "$(ffprobe -v error -show_entries stream=channels -of csv=p=0 "$LW" 2>/dev/null)" = 2
+jamai-measure.py "$LW" --temps "$T/beats.json" --json > "$T/measure.json" 2> "$T/measure.err"
+check "jamai-measure reads a stereo WAV at its length and finds 120 BPM" python3 "$LJ" measure "$T/measure.json" "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$LW")"
+check "jamai-measure writes the beats for jamai-chords-audio" python3 "$LJ" beats "$T/beats.json"
+check "jamai-measure marks the 32 s of music active and the rendered tail silent" python3 "$LJ" activity "$T/measure.json"
+jamai-chords-audio.py "$LW" --temps "$T/beats.json" --par-temps --json > "$T/chords-audio.json" 2> "$T/chords-audio.err"
+check "jamai-chords-audio hears 90 % of the chord roots through the voice" python3 "$LJ" roots "$T/chords-audio.json" 0.9
+check "jamai-chords-audio writes the grid, 14 bars of 16 at least" python3 "$LJ" grid "$T/chords-audio.json" 14
+check "jamai-chords-audio names E minor, by both methods" python3 "$LJ" key "$T/chords-audio.json"
+jamai-chords-audio.py "$LW" --temps "$T/beats.json" --json-out "$T/chords-out.json" > "$T/chords-out.log" 2>&1
+check "jamai-chords-audio writes a file with one chord per bar, its first grid in triads" python3 "$LJ" triads "$T/chords-out.json"
+check "jamai-chords-audio reads a m4a through ffmpeg" bash -c "ffmpeg -nostdin -v error -y -i '$LW' -c:a aac '$T/take.m4a' && jamai-chords-audio.py '$T/take.m4a' | grep -q 'E minor'"
+python3 "$LJ" make harm "$T/harm.mid" > /dev/null
+jamai-grille.py "$T/harm.mid" --bpm 120 --abc "$T/harm.abc" > "$T/harm.out" 2>&1
+check "jamai-grille writes ^D on each leading tone of E harmonic minor" python3 "$LJ" sign "$T/harm.abc" '^D' 2
+abc2midi "$T/harm.abc" -o "$T/harm-back.mid" > /dev/null 2>&1
+check "its ABC plays the notes it was given, and keeps the D natural a near key holds" python3 "$LJ" same "$T/harm.mid" "$T/harm-back.mid"
+python3 "$LJ" make tie "$T/tie.mid" > /dev/null
+jamai-grille.py "$T/tie.mid" --bpm 120 --abc "$T/tie.abc" > "$T/tie.out" 2>&1
+abc2midi "$T/tie.abc" -o "$T/tie-back.mid" > /dev/null 2>&1
+check "a major key tied with its relative minor is said to be decided by ear" grep -q 'relatif majeur ou mineur, à trancher' "$T/tie.out"
+check "with two keys tied, jamai-grille moves no note and writes the A# ^A" bash -c "grep -q 'aucune note recalée' '$T/tie.out' && python3 '$LJ' sign '$T/tie.abc' '^A' 2 && python3 '$LJ' same '$T/tie.mid' '$T/tie-back.mid'"
+python3 "$LJ" make collide "$T/collide.mid" > /dev/null
+jamai-grille.py "$T/collide.mid" --bpm 120 --grille "4/4 · croche" --abc "$T/collide.abc" --brut > "$T/collide.out" 2>&1
+abc2midi "$T/collide.abc" -o "$T/collide-back.mid" > /dev/null 2>&1
+check "two attacks in one unit keep the louder and push nothing: 4 bars, 32 notes" bash -c "python3 '$LJ' bars '$T/collide.abc' 4 && python3 '$LJ' same '$T/harm.mid' '$T/collide-back.mid' && grep -q '32/64 attaques' '$T/collide.out'"
+check "jamai-paroles marks a looping pass at the head of its result" python3 "$LJ" lyrics loop
+check "jamai-paroles marks nothing on a clean pass" python3 "$LJ" lyrics clean
+check "jamai-melodie merges a sung glide into its note and names an octave jump" python3 "$LJ" melody
+check "listen-setup --dry-run names its three steps and installs nothing" bash -c "JAMAI_LISTEN_VENV='$T/listen-venv' jamai listen-setup --dry-run | grep -q 'nothing done' && test ! -e '$T/listen-venv'"
+check "doctor reports the optional listening libraries" grep -q 'listen+' "$T/doctor.log"
+if python3 -c 'import faster_whisper' 2>/dev/null; then
+  skip "jamai-paroles without its libraries: this python3 has faster-whisper"
+else
+  JAMAI_LISTEN_VENV="$T/no-venv" jamai-paroles.py "$LW" > "$T/paroles.out" 2>&1; paroles_rc=$?
+  check "jamai-paroles without its libraries says to run jamai listen-setup (exit 3)" bash -c "test $paroles_rc -eq 3 && grep -q 'jamai listen-setup' '$T/paroles.out'"
+fi
+
 echo "── mcp"
 printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"selftest","version":"0"}}}' \
@@ -324,9 +394,12 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"musescore_live","arguments":{"action":"setTempo","params":{"bpm":72}}}}' \
   '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"musescore_live","arguments":{"action":"rm"}}}' \
   '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"musescore_live","arguments":{"action":"addDynamic","params":{"dynamic":"f"}}}}' \
+  '{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"jamai_measure","arguments":{"path":"'"$LW"'"}}}' \
+  '{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"jamai_chords_audio","arguments":{"path":"'"$LW"'","beats_path":"'"$T/beats.json"'"}}}' \
+  '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"jamai_grid","arguments":{"path":"'"$T/harm.mid"'","bpm":120,"abc_out":"'"$T/mcp-harm.abc"'","author":"A test person"}}}' \
   | jamai-mcp > "$T/mcp.out" 2> "$T/mcp.err"
 check "mcp answers initialize" bash -c "sed -n 1p '$T/mcp.out' | jq -e '.result.serverInfo.name == \"jamai-core\"'"
-check "mcp lists 16 tools" bash -c "sed -n 2p '$T/mcp.out' | jq -e '.result.tools | length == 16'"
+check "mcp lists 24 tools" bash -c "sed -n 2p '$T/mcp.out' | jq -e '.result.tools | length == 24'"
 check "mcp lists the melodies" bash -c "sed -n 3p '$T/mcp.out' | jq -e '.result.isError == false and (.result.content[0].text | test(\"second-light\"))'"
 check "mcp names chords from a MIDI file" bash -c "sed -n 4p '$T/mcp.out' | jq -e '.result.isError == false'"
 check "mcp refuses an unknown tool" bash -c "sed -n 5p '$T/mcp.out' | jq -e '.error.code == -32601'"
@@ -336,7 +409,11 @@ check "mcp changes the tempo in the open score" bash -c "sed -n 8p '$T/mcp.out' 
 check "mcp refuses an action MuseScore does not know" bash -c "sed -n 9p '$T/mcp.out' | jq -e '.result.isError == true'"
 check "mcp sends a forte to the open score" bash -c "sed -n 10p '$T/mcp.out' | jq -e '.result.isError == false' >/dev/null && tail -n1 '$T/live.log' | jq -e '.action == \"addDynamic\" and .params.dynamic == \"f\"'"
 check "the plugin answers every action the agent tool offers" bash -c "for a in \$(python3 -c \"import re; s=open('$ROOT/mcp/jamai-mcp').read(); print(' '.join(re.findall(r'\\\"([a-zA-Z]+)\\\"', s[s.index('LIVE_ACTIONS = ['):s.index(']', s.index('LIVE_ACTIONS = ['))])))\"); do grep -q \"case \\\"\$a\\\":\" '$ROOT/musescore/musescore-mcp-websocket.qml' || { echo missing \$a; exit 1; }; done"
-check "a notification gets no answer" test "$(wc -l < "$T/mcp.out")" -eq 10
+check "mcp measures a recording" bash -c "sed -n 11p '$T/mcp.out' | jq -e '.result.isError == false and (.result.content[0].text | test(\"120.0 BPM\"))'"
+check "mcp names the chords and key of a recording" bash -c "sed -n 12p '$T/mcp.out' | jq -e '.result.isError == false and (.result.content[0].text | test(\"E minor\"))'"
+check "mcp tells an agent to listen with its tools before writing a script" bash -c "sed -n 1p '$T/mcp.out' | jq -e '.result.instructions | test(\"jamai_measure\")'"
+check "mcp grid advice names jamai_render, and the score carries the author given" bash -c "sed -n 13p '$T/mcp.out' | jq -e '.result.content[0].text | test(\"jamai_render\") and (test(\"abcm2ps\") | not)' && grep -q '^C:A test person' '$T/mcp-harm.abc'"
+check "a notification gets no answer" test "$(wc -l < "$T/mcp.out")" -eq 13
 
 echo "── suno"
 check "jamai-suno answers --help through its link" bash -c "jamai-suno --help | grep -q 'prepare,generate,tools,login,status'"

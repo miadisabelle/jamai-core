@@ -1,0 +1,32 @@
+erDiagram
+    COMPOSITION ||--|{ ABC_SCORE : "is written as"
+    ABC_SCORE ||--|{ VOICE : "has (V:)"
+    VOICE ||--o{ NOTE_EVENT : "holds"
+    VOICE }o--|| INSTRUMENT_CHOICE : "asks for (MIDI program)"
+    ABC_SCORE ||--|| MIDI_FILE : "abc2midi writes"
+    MIDI_FILE ||--|{ MIDI_TRACK : "has"
+    MIDI_TRACK ||--|| VOICE : "comes from"
+    MIDI_TRACK ||--o{ NOTE_EVENT : "note on, note off, velocity"
+    INSTRUMENT_CHOICE }o--|| SOUND_BANK : "is found in"
+    SOUND_BANK ||--|{ SAMPLE : "holds recordings"
+    SYNTH ||--|| SOUND_BANK : "plays through"
+    MIDI_TRACK ||--o| STEM : "rendered alone by SYNTH"
+    MIDI_FILE ||--o| MIX : "rendered whole by SYNTH"
+    STEM }|--o| MIX : "summed, with reverb"
+    RECORDING ||--o{ STEM : "separated by Demucs"
+    MIX ||--o{ DELIVERABLE : "encoded as"
+    STEM ||--o{ DELIVERABLE : "delivered as"
+
+    COMPOSITION { string slug string key string tempo }
+    ABC_SCORE { text notation "what the agent writes" }
+    VOICE { string id string name "melody, bass, drum" }
+    NOTE_EVENT { int pitch int start int duration int velocity "an instruction, no sound" }
+    INSTRUMENT_CHOICE { int program "0-127, or channel 10 for drums" }
+    MIDI_FILE { string path "instructions only" }
+    SOUND_BANK { string format "SF2 General MIDI, or SFZ" }
+    SAMPLE { string instrument string note string loudness_layer }
+    SYNTH { string name "FluidSynth (SF2) or sfizz (SFZ)" }
+    STEM { string path "audio of one voice" string origin "rendered or separated" }
+    MIX { string path "audio of all voices" }
+    RECORDING { string path "a take or a finished song" }
+    DELIVERABLE { string format "wav, mp3" }
