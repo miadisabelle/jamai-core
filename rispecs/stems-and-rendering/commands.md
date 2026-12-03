@@ -1,6 +1,8 @@
 # Two commands: `jamai-strands` and `jamai-cutouts`
 
-Revised 2026-12-03 at William's request: two commands, one per word. Written **as if pair P1 of `SPEC.md` were chosen**. The pair is not decided (Q8). Nothing here is built.
+Revised 2026-12-03 at William's request: two commands, one per word, the pair P1 of `SPEC.md`. **Built the same day** on William's word: `render/jamai-strands`, `listen/jamai-cutouts`, MCP tools `jamai_strands` and `jamai_cutouts`, checks in `tests/selftest.sh`. What was measured is in `CHANGELOG.md`.
+
+Two differences from the first synopsis: `jamai_separate` and `jamai-separe.py` stay as they are beside `jamai_cutouts`, because other tools and Gérico's notes name their French files, and `jamai-strands` also gives the chords written in quotes as two strands.
 
 | word | meaning |
 |---|---|
@@ -33,12 +35,12 @@ jamai-cutouts only guitar <recording>
 
 Writes two files: `guitar.wav` and `rest.wav`, which is everything else. The same sub-command exists on the other side, `jamai-strands only <voice> <file.abc>`, and writes that one voice.
 
-To check before building: the model used today gives voice, drums, bass and other, with no guitar. Demucs publishes a six-part model that adds guitar and piano (`htdemucs_6s`). This session did not run it, so its quality on guitar is not measured.
+To check before building: the model used today gives voice, drums, bass and other, with no guitar. Demucs publishes a six-part model that adds guitar and piano (`htdemucs_6s`). Run on 2026-12-03 on a render of flute, steel guitar and bass, where the true guitar is known: the guitar cutout holds 60 % of the true guitar, 2 % of the flute, 9 % of the bass. Not tried on a real recording.
 
 ## Both
 
 Each writes a small `.json` beside the audio that lists the files and where they came from.
 
-## Not in this proposal
+## Not built
 
 Choosing an instrument per voice, mixing strands with cutouts, and transcribing audio to notes. They are described in `SPEC.md` and can come later.

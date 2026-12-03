@@ -328,8 +328,10 @@ listen/     jamai-midi.py           MIDI to a note-by-note listing and ABC
             jamai-grille.py         measure the bar grid before writing the score
             jamai-paroles.py        lyrics of a recording, word by word        (jamai listen-setup)
             jamai-separe.py         the voice apart from the accompaniment     (jamai listen-setup)
+            jamai-cutouts           the parts of a recording, or only one      (jamai listen-setup)
             jamai-melodie.py        the notes of a sung line, as MIDI          (jamai listen-setup)
 render/     jamai-render            ABC to MIDI, WAV, MP3 and an engraved score
+            jamai-strands           each voice of a score played alone, and their mix
             jamai-musescore         open a melody in MuseScore as an editable score
             jamai-tab.py            six-line guitar tablature from ABC
             jamai-score-video.py    score video, one system at a time

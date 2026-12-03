@@ -4,6 +4,37 @@ Notes for the documentation agent and for whoever releases the next version. Eac
 what changed for a person or an agent using the package, and what was measured. The version
 and the release are decided by Gérico.
 
+## Unreleased: strands and cutouts (2026-12-03, in the fork miadisabelle/jamai-core)
+
+Why: on 2026-12-03 Gérico and William found that "stems" named two different acts, playing each
+voice of a score alone (exact) and splitting a finished recording with a model (estimated), and
+that a third party's Suno tools use the word for the second and for a third. The package gets
+two words of its own and one command for each. The reasoning is in `rispecs/stems-and-rendering/`.
+
+### Added
+
+- **`jamai-strands <file.abc>`** (`jamai_strands`): each voice of a score played alone, as
+  `strands/<voice>.wav`, with `strands/strands.json` and the mix of the strands as WAV and MP3.
+  Voices are the `V:` voices under their names, the chords in quotes (`chords`, `chord-bass`) and a
+  drum pattern (`drums`). `only <voice>` renders one. `--list` names them. Measured: the strands
+  summed differ from the whole `jamai-render` of the same score by -63 dB (rounding). Standard
+  library only, same tools as `jamai-render` plus ffmpeg for the mix.
+- **`jamai-cutouts <recording>`** (`jamai_cutouts`): the separation of `jamai-separe.py`, writing
+  `cutouts/<part>.wav` and `cutouts/cutouts.json` under English names. `--parts 2|4|6`.
+  `only guitar` gives `guitar.wav` and `rest.wav` and chooses the six-part model `htdemucs_6s` by
+  itself. Measured on a 36.6 s render of three General MIDI voices (flute, steel guitar, bass),
+  where the true guitar is known from its strand: the guitar cutout holds 60 % of the true guitar,
+  2 % of the flute and 9 % of the bass (SDR 4.7 dB), in 18 s on the CPU. A real recording was not
+  tried. `jamai-separe.py` and `jamai_separate` are unchanged.
+
+### Fixed
+
+- **A listen/ tool did not hand over to `JAMAI_LISTEN_VENV` when that venv was made by
+  `python3 -m venv` from the Python already running.** `jamai_extras.require` compared the two
+  Pythons after resolving links, and such a venv links back to the same file, so the tool said the
+  libraries were missing. It now compares the paths as written. A venv made by `uv venv -p 3.11`
+  was not affected.
+
 ## 0.5.0: listen/ hears a recording (2026-11-27)
 
 Merged from branch `listen-analyse-261127` and pushed to `main` on Gérico's approval, the same

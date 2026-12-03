@@ -68,6 +68,29 @@ def t_render(a):
     return run(args + ["-"], stdin=str(a["abc"]))
 
 
+def t_strands(a):
+    args = [sys.executable, tool("render/jamai-strands")]
+    if a.get("only"):
+        args += ["only", str(a["only"])]
+    if a.get("list"):
+        args.append("--list")
+    for key, flag in (("name", "--name"), ("out", "--out"), ("gain_db", "--gain-db")):
+        if a.get(key) is not None and a.get(key) != "":
+            args += [flag, str(a[key])]
+    return run(args + ["-"], stdin=str(a["abc"]))
+
+
+def t_cutouts(a):
+    args = py("listen/jamai-cutouts")
+    if a.get("only"):
+        args += ["only", str(a["only"])]
+    args.append(str(a["path"]))
+    for key, flag in (("parts", "--parts"), ("out", "--out"), ("model", "--model"), ("device", "--device")):
+        if a.get(key):
+            args += [flag, str(a[key])]
+    return run(args, timeout=3600)
+
+
 def t_midi_notes(a):
     return run([sys.executable, tool("listen/jamai-midi.py"), str(a["midi_path"])])
 
@@ -302,6 +325,33 @@ TOOLS = [
      "Publishes nothing. Returns the path of each file written.",
      schema({"abc": dict(STR, description="The ABC source, with X:, T:, M:, L:, K: headers."),
              "name": dict(STR, description="File name stem. Default: the slug of the T: title.")}, ["abc"]), t_render),
+    ("jamai_strands", "RENDER each voice of an ABC score alone. A strand is the audio of one voice, played "
+     "from the score: exact, nothing else is in the file. Writes strands/<voice>.wav for every voice, "
+     "strands/strands.json, and their mix as WAV and MP3. Voices are the V: voices under their names, the "
+     "chords in quotes as chords and chord-bass, a drum pattern as drums. Use it when the music exists as a "
+     "score. For a recording (a take, a song, a Suno creation) use jamai_cutouts: its result is estimated. "
+     "Never say 'stems' for either: ask 'from the score, or from a recording?' when a person does.",
+     schema({"abc": dict(STR, description="The ABC source, with X:, T:, M:, L:, K: headers."),
+             "only": dict(STR, description="Render this voice and nothing else: a name, part of a name, or an "
+                          "instrument family (guitar, bass, strings...). No mix is written."),
+             "list": dict(BOOL, description="Name the voices of the score and render nothing."),
+             "name": dict(STR, description="File name stem. Default: the slug of the T: title."),
+             "out": dict(STR, description="Output folder. Default: the renders folder of the state directory."),
+             "gain_db": dict(STR, description="Louder or softer, in dB. Default 0.")}, ["abc"]), t_strands),
+    ("jamai_cutouts", "SEPARATE a recording into parts with a model (Demucs). A cutout is the audio of one "
+     "part cut out of finished audio: estimated, a little of the other parts stays in it. Writes "
+     "cutouts/<part>.wav and cutouts/cutouts.json. Default: vocals and accompaniment. parts 4: vocals, drums, "
+     "bass, other. parts 6: and guitar, piano. only: that part, and everything else as rest.wav (only guitar "
+     "chooses the six-part model by itself). It is the separation of jamai_separate under English file names. "
+     "Needs `jamai listen-setup` once. CPU by default, minutes per minute of music: pass device cuda only "
+     "when the person said the GPU is free. When the music exists as a score, use jamai_strands instead: "
+     "exact, and seconds.",
+     schema({"path": dict(STR, description="The recording (wav, m4a, mp3, mp4)."),
+             "only": dict(STR, description="vocals, drums, bass, other, guitar or piano."),
+             "parts": {"type": "integer", "enum": [2, 4, 6]},
+             "out": dict(STR, description="Output folder. Default: <recording>-cutouts/ beside it."),
+             "model": dict(STR, description="htdemucs_ft (default), htdemucs (faster), htdemucs_6s (guitar, piano)."),
+             "device": {"type": "string", "enum": ["cpu", "cuda"]}}, ["path"]), t_cutouts),
     ("jamai_midi_notes", "List the notes of a MIDI file one by one: time, duration, pitch, ABC spelling, velocity.",
      schema({"midi_path": STR}, ["midi_path"]), t_midi_notes),
     ("jamai_chords", "Name the chord sounding on every beat of a MIDI file. Use it to check a harmony "

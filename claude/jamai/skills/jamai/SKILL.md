@@ -63,7 +63,9 @@ do not assemble the libraries by hand in a scratch folder.
 | "which chords?" (MIDI) | `jamai-chords.py <mid> <beats-per-bar>` |
 | "which chords, which key, which grid?" (recording) | `jamai-chords-audio.py` |
 | "what tempo, what structure?" (recording) | `jamai-measure.py` |
-| "the voice alone", "the guitar alone" | `jamai-separe.py` |
+| "the voice alone", "the guitar alone" (recording) | `jamai-cutouts only guitar take.wav`: a cutout, estimated |
+| "each instrument alone" (score) | `jamai-strands file.abc`: strands, exact |
+| "the stems" | ask: "from the score, or from a recording?" Then `jamai-strands` or `jamai-cutouts` |
 | "the lyrics" | `jamai-paroles.py`, several passes |
 | "the melody", "what does she sing?" | `jamai-melodie.py` on the separated voice |
 | "write it down in bars" | `jamai-grille.py`, before writing the score |

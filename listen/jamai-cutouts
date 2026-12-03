@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""jamai-cutouts — the parts of a recording, separated by a model (Demucs). Estimated, not exact.
+
+  jamai-cutouts <recording>                    two cutouts: vocals, accompaniment
+  jamai-cutouts --parts 4 <recording>          vocals, drums, bass, other
+  jamai-cutouts --parts 6 <recording>          and guitar, piano
+  jamai-cutouts only guitar <recording>        the guitar, and everything else as rest.wav
+  jamai-cutouts --out DIR --model NAME --device cpu|cuda <recording>
+
+A cutout is the audio of one part, cut out of finished audio by a model: a take, a song, a
+Suno creation. It is an estimate: a little of the other parts stays in it. (Audio of one voice
+rendered from a score is a strand, and is exact: see jamai-strands.)
+
+Writes cutouts/<part>.wav for every part and cutouts/cutouts.json, in <recording>-cutouts/
+beside the recording unless --out says where.
+
+`only <part>` takes vocals, drums, bass, other, guitar or piano (French words are understood:
+voix, batterie, basse, autre, guitare). Guitar and piano need the six-part model, htdemucs_6s,
+which this command chooses by itself. Demucs's authors say its piano is not reliable.
+
+It is the separation jamai-separe.py does, under the word the package now uses for its result.
+Needs demucs and torch: `jamai listen-setup` installs them. A model downloads once.
+On the CPU, count 3 to 5 minutes per minute of music with the default model.
+
+The last lines printed are the files, one per line, as `kind<TAB>path`.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+import jamai_env  # noqa: E402
+import jamai_extras  # noqa: E402
+
+PARTS = {"vocals": "vocals", "voix": "vocals", "voice": "vocals", "drums": "drums", "batterie": "drums",
+         "bass": "bass", "basse": "bass", "other": "other", "autre": "other",
+         "guitar": "guitar", "guitare": "guitar", "piano": "piano"}
+SIX_ONLY = ("guitar", "piano")
+FILES = {"no_vocals": "accompaniment"}      # Demucs's name → ours; every other part keeps its name
+
+
+def die(code, msg):
+    print("jamai-cutouts: " + msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def plan(only, parts, model):
+    """→ (model, demucs options, what the run is called). No library needed: tested without Demucs."""
+    if only:
+        part = PARTS.get(only.lower())
+        if not part:
+            die(2, "no part named '%s'. A recording can give: vocals, drums, bass, other, guitar, piano" % only)
+        chosen = model or ("htdemucs_6s" if part in SIX_ONLY else "htdemucs_ft")
+        if part in SIX_ONLY and chosen != "htdemucs_6s":
+            die(2, "%s needs the six-part model: leave --model out, or pass --model htdemucs_6s" % part)
+        return chosen, ["--two-stems", part], "only " + part
+    if parts == 6:
+        if model and model != "htdemucs_6s":
+            die(2, "six parts need the six-part model: leave --model out, or pass --model htdemucs_6s")
+        return "htdemucs_6s", [], "six parts"
+    if parts == 4:
+        return model or "htdemucs_ft", [], "four parts"
+    return model or "htdemucs_ft", ["--two-stems", "vocals"], "vocals / accompaniment"
+
+
+def cutout_name(demucs_stem, only_part):
+    if only_part and demucs_stem == "no_" + only_part:
+        return "rest"
+    return FILES.get(demucs_stem, demucs_stem)
+
+
+def main():
+    argv = sys.argv[1:]
+    only = None
+    if argv and argv[0] == "only":
+        if len(argv) < 2:
+            die(2, "only needs a part: jamai-cutouts only <part> <recording>")
+        only, argv = argv[1], argv[2:]
+    ap = argparse.ArgumentParser(prog="jamai-cutouts", description=__doc__.split("\n")[0],
+                                 epilog="jamai-cutouts only <part> <recording> gives that part and the rest.")
+    ap.add_argument("recording")
+    ap.add_argument("--parts", type=int, choices=[2, 4, 6], default=2)
+    ap.add_argument("--out", help="folder to write into (default: <recording>-cutouts/ beside it)")
+    ap.add_argument("--model", help="htdemucs_ft (default), htdemucs (4 times faster), htdemucs_6s (guitar, piano)")
+    ap.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
+    ap.add_argument("--plan", action="store_true", help="say what would run and separate nothing")
+    a = ap.parse_args(argv)
+
+    model, options, what = plan(only, a.parts, a.model)
+    only_part = PARTS[only.lower()] if only else None
+    src = os.path.abspath(a.recording)
+    base = os.path.splitext(os.path.basename(src))[0]
+    out = os.path.abspath(a.out or os.path.join(os.path.dirname(src), base + "-cutouts"))
+    cdir = os.path.join(out, "cutouts")
+    if a.plan:
+        print("plan\t%s · %s · %s" % (what, model, a.device))
+        print("out\t%s" % cdir)
+        return
+    if not os.path.exists(src):
+        die(2, "not found: %s" % src)
+
+    jamai_extras.require(["demucs", "torch"], "jamai-cutouts")
+    import demucs  # noqa: E402
+    import demucs.separate  # noqa: E402
+
+    os.makedirs(cdir, exist_ok=True)
+    with tempfile.TemporaryDirectory() as work:
+        # Demucs reads a WAV most reliably: anything else goes through ffmpeg first.
+        wav = src
+        if not src.lower().endswith(".wav"):
+            wav = os.path.join(work, base + ".wav")
+            r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", src, "-map", "0:a:0",
+                                "-ar", "44100", "-c:a", "pcm_s16le", wav], capture_output=True)
+            if r.returncode:
+                die(2, "no readable audio in %s" % src)
+        args = ["-n", model, "-d", a.device, "-o", work, "--filename", "{stem}.{ext}"] + options
+        if a.device == "cuda":
+            args += ["--segment", "7"]      # a 4 GB card runs out of memory on longer segments
+        print("# %s · %s · %s · %s" % (src, model, a.device, what), flush=True)
+        demucs.separate.main(args + [wav])
+        made = os.path.join(work, model)
+        items = []
+        for f in sorted(os.listdir(made)):
+            stem = os.path.splitext(f)[0]
+            name = cutout_name(stem, only_part)
+            shutil.move(os.path.join(made, f), os.path.join(cdir, name + ".wav"))
+            items.append({"name": name, "file": name + ".wav", "origin": "separated",
+                          "source": os.path.basename(src),
+                          "tool": "jamai-cutouts %s" % open(os.path.join(jamai_env.ROOT, "VERSION")).read().strip(),
+                          "model": "%s (demucs %s)" % (model, demucs.__version__)})
+    if only_part:                                       # the part asked for comes first
+        items.sort(key=lambda it: it["name"] != only_part)
+    manifest = os.path.join(cdir, "cutouts.json")
+    with open(manifest, "w", encoding="utf-8") as fh:
+        json.dump({"word": "cutout",
+                   "meaning": "audio of one part, separated from a recording by a model: estimated",
+                   "source": os.path.basename(src), "items": items}, fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+    for it in items:
+        print("cutout\t%s" % os.path.join(cdir, it["file"]))
+    print("json\t%s" % manifest)
+
+
+if __name__ == "__main__":
+    main()

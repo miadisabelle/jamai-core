@@ -265,7 +265,7 @@ claude plugin marketplace add gmusic1007/jamai-core       # or the plugin: tools
 claude plugin install jamai@jamai-core
 ```
 
-`jamai-mcp` offers twenty-two tools over stdio: `jamai_doctor`, `jamai_config`, `jamai_render`,
+`jamai-mcp` offers twenty-four tools over stdio: `jamai_doctor`, `jamai_config`, `jamai_render`, `jamai_strands`, `jamai_cutouts`,
 `jamai_midi_notes`, `jamai_chords`, for a recording `jamai_measure`, `jamai_chords_audio`,
 `jamai_grid`, `jamai_separate`, `jamai_lyrics` and `jamai_melody`, then `jamai_tab`, `jamai_legacy_list`, `jamai_musescore`,
 `jamai_publish_melody`, `jamai_list_melodies`, `jamai_events`, and for the score open in MuseScore,
@@ -289,9 +289,11 @@ by name.
 | | `jamai-measure.py` | tempo, beats, structure, pitch and timbre of a recording |
 | | `jamai-grille.py` | measure the bar grid before writing the score |
 | | `jamai-separe.py` | the voice apart from the accompaniment, with Demucs (`jamai listen-setup`) |
+| | `jamai-cutouts` | the parts of a recording, separated by Demucs and estimated; `only guitar` gives one part and the rest (`jamai listen-setup`) |
 | | `jamai-paroles.py` | lyrics of a recording, word by word, with faster-whisper (`jamai listen-setup`) |
 | | `jamai-melodie.py` | the notes of a sung line as MIDI, with basic-pitch (`jamai listen-setup`) |
 | `render/` | `jamai-render` | ABC to MIDI, WAV, MP3 and an engraved score |
+| | `jamai-strands` | each voice of a score played alone, exact, and their mix; `only <voice>` gives one |
 | | `jamai-musescore` | install or update MuseScore; open a melody in it; export, video and metadata with no window; live control (`--live`) |
 | | `jamai-tab.py` | six-line guitar tablature from ABC |
 | | `jamai-score-video.py` | score video, one system at a time |

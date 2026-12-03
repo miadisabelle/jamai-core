@@ -39,8 +39,10 @@ def require(modules, what):
     if not lack:
         return
     py = listen_python()
-    here = os.path.realpath(sys.executable)
-    if py and os.path.realpath(py) != here and not os.environ.get("JAMAI_LISTEN_REEXEC"):
+    # Compared as written, not resolved: a venv made by `python3 -m venv` links back to the very
+    # Python that is running, and resolving the link made the two look the same.
+    here = os.path.abspath(sys.executable)
+    if py and os.path.abspath(py) != here and not os.environ.get("JAMAI_LISTEN_REEXEC"):
         os.environ["JAMAI_LISTEN_REEXEC"] = "1"
         script = os.path.realpath(sys.argv[0])
         os.execv(py, [py, script] + sys.argv[1:])

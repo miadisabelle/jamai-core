@@ -270,6 +270,32 @@ jamai-render --out "$T/gain6" --name g --gain-db 6 "$ROOT/examples/first-light.a
 diff_db="$(awk -v a="$(loudness "$T/gain0/g.wav")" -v b="$(loudness "$T/gain6/g.wav")" 'BEGIN { printf "%.2f", b - a }')"
 check "--gain-db 6 makes the render 6 dB louder (measured: $diff_db dB)" awk -v d="$diff_db" 'BEGIN { exit !(d > 5.5 && d < 6.5) }'
 check "--gain-db refuses a word" bash -c "! jamai-render --gain-db loud '$ROOT/examples/first-light.abc' > /dev/null 2>&1"
+
+echo "── strands and cutouts"
+printf 'X:1\nT:Three Strands\nM:4/4\nL:1/8\nQ:1/4=120\nK:Am\nV:1 name="Flute"\nV:2 name="Guitar"\nV:3 name="Bass"\n[V:1] %%%%MIDI program 73\n"Am"A2c2 e2c2|"G"B2d2 g4|]\n[V:2] %%%%MIDI program 25\nA,CEA cAEC|G,B,DG BGDB,|]\n[V:3] %%%%MIDI program 33\nA,,4 E,,4|G,,8|]\n' > "$T/strands.abc"
+jamai-strands --out "$T/strands" "$T/strands.abc" > "$T/strands.log" 2>&1
+check "jamai-strands exits 0" test "$?" -eq 0
+check "it names the voices of the score and its chords" grep -q "^voices.flute, chord-bass, chords, guitar, bass$" "$T/strands.log"
+check "one strand per voice, all marked rendered" bash -c "jq -e '(.items | length == 5) and all(.items[]; .origin == \"rendered\")' '$T/strands/strands/strands.json' > /dev/null"
+check "every strand has the same length" bash -c "jq -e '[.items[].seconds] | unique | length == 1' '$T/strands/strands/strands.json' > /dev/null"
+jamai-render --out "$T/strands-whole" --name whole "$T/strands.abc" > /dev/null 2>&1
+mixdiff="$(python3 - "$T/strands/three-strands.wav" "$T/strands-whole/whole.wav" <<'PYEOF'
+import array, math, sys, wave
+def read(p):
+    w = wave.open(p); a = array.array("h"); a.frombytes(w.readframes(w.getnframes())); return a
+a, b = read(sys.argv[1]), read(sys.argv[2]); n = min(len(a), len(b))
+rms = lambda x: math.sqrt(sum(v * v for v in x) / max(len(x), 1))
+print("%.1f" % (20 * math.log10(max(rms([a[i] - b[i] for i in range(n)]), 1e-9) / rms(b[:n]))))
+PYEOF
+)"
+check "the strands summed are the whole render (difference: $mixdiff dB)" awk -v d="$mixdiff" 'BEGIN { exit !(d < -40) }'
+jamai-strands only guitar --out "$T/strand-one" "$T/strands.abc" > "$T/strand-one.log" 2>&1
+check "only guitar writes that strand alone, and no mix" bash -c "test -s '$T/strand-one/strands/guitar.wav' && test \"\$(ls '$T/strand-one/strands' | wc -l)\" -eq 2 && test ! -e '$T/strand-one/three-strands.wav'"
+check "only refuses a voice the score lacks, and names the ones it has" bash -c "jamai-strands only trumpet '$T/strands.abc' 2>&1 | grep -q 'It has: flute, chord-bass, chords, guitar, bass'"
+check "jamai-cutouts only guitar chooses the six-part model" bash -c "jamai-cutouts only guitar --plan take.wav | grep -q 'only guitar · htdemucs_6s'"
+check "jamai-cutouts refuses guitar from a four-part model" bash -c "! jamai-cutouts only guitar --model htdemucs --plan take.wav > /dev/null 2>&1"
+check "jamai-cutouts refuses a part no model gives" bash -c "jamai-cutouts only flute take.wav 2>&1 | grep -q 'A recording can give'"
+
 jamai-publish-melody --gain-db 3 --no-announce "$ROOT/examples/first-light.abc" > /dev/null 2>&1
 check "the manifest records the gain" test "$(jq -r '.[] | select(.slug == "first-light") | .gain_db' "$T/site/melody/melodies.json")" = 3
 # jamai-say --help used to speak the word "--help". A speaker is named, and catt and edge-tts are
@@ -373,7 +399,7 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"jamai_grid","arguments":{"path":"'"$T/harm.mid"'","bpm":120,"abc_out":"'"$T/mcp-harm.abc"'","author":"A test person"}}}' \
   | jamai-mcp > "$T/mcp.out" 2> "$T/mcp.err"
 check "mcp answers initialize" bash -c "sed -n 1p '$T/mcp.out' | jq -e '.result.serverInfo.name == \"jamai-core\"'"
-check "mcp lists 22 tools" bash -c "sed -n 2p '$T/mcp.out' | jq -e '.result.tools | length == 22'"
+check "mcp lists 24 tools" bash -c "sed -n 2p '$T/mcp.out' | jq -e '.result.tools | length == 24'"
 check "mcp lists the melodies" bash -c "sed -n 3p '$T/mcp.out' | jq -e '.result.isError == false and (.result.content[0].text | test(\"second-light\"))'"
 check "mcp names chords from a MIDI file" bash -c "sed -n 4p '$T/mcp.out' | jq -e '.result.isError == false'"
 check "mcp refuses an unknown tool" bash -c "sed -n 5p '$T/mcp.out' | jq -e '.error.code == -32601'"
