@@ -73,6 +73,18 @@ These verbs are reserved. Each means one act.
 4. When a person says "stems" with no origin, the agent asks one question before acting: "From the score, or from a recording?"
 5. A report never calls an estimated result exact. A separated stem and a transcribed track are named as estimates.
 
+## A word of our own (proposal, not decided)
+
+Added 2026-12-03. William's requirement: what JamAI renders voice by voice must not be called "stem", because the outside world uses that word for something a little different (audio separated from a mix). The library needs one new word of its own, to say and to write in code. Until one is chosen, the rest of this document still says "rendered stem" and `jamai-render --stems`.
+
+| code | word | why |
+|---|---|---|
+| **R1, recommended** | `strand` (French: brin) | No audio tool, DAW or service uses it, so it cannot be confused with anything outside. It says the right thing: one line pulled out of the whole, still intact. One syllable. Works as a class, a folder and a flag. |
+| R2 | `calque` | The word from the two painters (`analogie-du-peintre.md`), so anyone who heard the analogy knows it. Same spelling in French and English. Unused in music software. Weakness: English speakers may not know how to pronounce it. |
+| R3 | `layer` (French: couche) | Understood at once. Weakness: producers already say "layering" for stacking sounds, which is a nearby outside meaning. |
+
+With R1 in the code: class `Strand`, command `jamai-render --strands`, MCP tool `jamai_render_strands`, output folder `strands/` with `strands.json`. "Stem" then names only what a model separated from a recording, here or at Suno.
+
 ## Vocabulary
 
 Words to use with the agent, in the order the work flows.
@@ -166,6 +178,7 @@ The companion's music pane shows takes, scores and stems (jgwill/miadi-orchestra
 | Q2 | Which sound banks: Virtual Playing Orchestra as in his report, or others for the instruments it lacks? | Jerry |
 | Q3 | What does `jamai-suno tools --json` list today? | Jerry, on his machine |
 | Q7 | Does JamAI use `mcp-suno` (AceDataCloud, a second paid service) at all, or only Suno's own server through `jamai-suno`? | Jerry and William |
+| Q8 | Which word of our own: R1 `strand` (recommended), R2 `calque`, R3 `layer`? Once chosen, it replaces "rendered stem" everywhere in this folder. | Jerry and William |
 | Q5 | Which naming option: O1 (recommended), O2 or O3? | Jerry and William |
 | Q6 | Is a local transcription of a whole song into several tracks wanted, to stand in for what Jerry reports of Suno Premier? | Jerry and William |
 | Q4 | Does this specification move upstream to gmusic1007/jamai-core, or stay in the fork? | Jerry and William |
