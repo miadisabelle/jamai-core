@@ -4,6 +4,32 @@ Notes for the documentation agent and for whoever releases the next version. Eac
 what changed for a person or an agent using the package, and what was measured. The version
 and the release are decided by Gérico.
 
+## Unreleased: a composition folder the pages can read (Berceuse pour Jericho, 2026-12-09)
+
+Branch `composition-schema-261209`, from `main`. Report:
+`~/compositions-jamai/berceuse-pour-jericho/RAPPORT-A4.md`, section « Suivi format gmtermux ».
+
+### Added
+
+- **`jamai-composition` (MCP `jamai_composition`): new, add, check.** The Compositions page of
+  gmusicassembly.com (gmtermux `web/pixel-recorder.js`, reading `~/compositions-jamai` on every
+  request) and the Studio (`@miadi/musical-composition` 0.1.4) read the same `composition.json`.
+  The Berceuse pour Jericho had one in a schema of its own (`titre`, `tonalite`, `accords`, clips
+  as text): the page listed it as "undefined", "Updated Invalid Date", at a random place, and
+  its own page answered HTTP 500. `new` writes the object the Studio's store writes, `add` puts a
+  clip or a picture as `{filename, label, addedAt}`, `check` says what a reader would get wrong.
+  Over the 36 folders of `~/compositions-jamai` on 2026-12-09, after the Berceuse was rewritten:
+  one error (`william-op001`, whose slug is not its folder's name, so its card leads to a 404),
+  22 without a key, 7 clips in a subfolder that the page cannot play.
+
+## Unreleased · Electro-house stems and composition tools on Eury
+
+- **`jamai-stems --style electro-house` (MCP `jamai_stems`).** Render an arrangement as
+  stereo WAV, MP3 and seven instrument stems with NumPy, SciPy and FFmpeg. The
+  existing ABC and SoundFont pipeline keeps its own entry point.
+- The Debian package and direct installer put `jamai-composition` and `jamai-stems`
+  on the command path together with their MCP server.
+
 ## 0.5.0: listen/ hears a recording (2026-11-27)
 
 Merged from branch `listen-analyse-261127` and pushed to `main` on Gérico's approval, the same
